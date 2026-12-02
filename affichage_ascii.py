@@ -24,10 +24,10 @@ def demander_nombre_joueurs():
     Utilité : récupérer un nombre de joueurs valide avant de créer la partie.
     """
     while True:
-        saisie = input("Entrez le nombre de joueurs (2 à 4) : ")
+        saisie = input("Entrez le nombre de joueurs humains (2 à 4) : ")
         try:
             nombre = int(saisie)
-            if 2 <= nombre <= 4:
+            if 0 <= nombre <= 4:
                 return nombre
         except ValueError:
             pass
@@ -86,18 +86,23 @@ def afficher_soldes(joueurs):
 
 def afficher_etablissements_joueurs(joueurs):
     """
-    Affiche les établissements possédés par chaque joueur.
-    Utilité : permettre de voir les possessions de tous les joueurs
-    avant de choisir un nouvel établissement à acheter.
+    Affiche les établissements possédés par chaque joueur en regroupant
+    les établissements identiques et en indiquant leur nombre.
     """
     print("\n========== ÉTABLISSEMENTS POSSÉDÉS ==========")
+
     for joueur in joueurs:
         print(f"\n{joueur._nom} :")
-        if joueur._etablissements:
-            for etablissement in joueur._etablissements:
-                print(f"  - {etablissement._nom}")
-        else:
+
+        noms = [e._nom for e in joueur._etablissements]
+
+        for nom in set(noms):
+            nombre = noms.count(nom)
+            print(f"  - {nom} x{nombre}")
+
+        if noms == []:
             print("  Aucun établissement")
+
     print("\n============================================")
 
 
@@ -181,3 +186,31 @@ def afficher_message(message):
     Utilité : afficher clairement une information, une erreur ou un résultat.
     """
     print(f"\n>>> {message}")
+
+def demander_bots(nombre_joueurs):
+    """
+    Demande si l'utilisateur veut ajouter des bots, puis leur difficulté.
+    Utilité : configurer les bots avant le début de la partie.
+    """
+    reponse = input("Voulez-vous ajouter des bots ? (o/n) : ")
+
+    difficultes = []
+    if reponse.lower() == "o":
+        nombre_bots = int(input(
+            f"Combien de bots voulez-vous ajouter (maximum {4 - nombre_joueurs}) ? "
+        ))
+
+        for i in range(nombre_bots):
+            print("1 - Facile")
+            print("2 - Moyen")
+            print("3 - Difficile")
+            choix = input(f"Difficulté du bot {i + 1} : ")
+
+            if choix == "1":
+                difficultes.append(Joueur("bot"+ str(i+1) +"(facile)"))
+            elif choix == "2":
+                difficultes.append(Joueur("bot"+ str(i+1) +"(moyen)"))
+            else:
+                difficultes.append(Joueur("bot"+ str(i+1) +"(difficile)"))
+
+    return difficultes
