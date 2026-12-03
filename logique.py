@@ -1,4 +1,5 @@
 import numpy.random as npr
+import copy
 from abc import ABC, abstractmethod
 
 monuments={"Gare":4,
@@ -55,32 +56,32 @@ class Jeu:
     #     passer : str = input("voulez vous passer votre tour(o/n)")
     #     return passer == "o"
 
-    def activer_etablissements(self):
+    def activer_etablissements(self,j="",j2 ="",eta1="",eta2 =""):
         resultat = self._joueur_actuel._de1 + self._joueur_actuel._de2
         for proprietaire in self._joueurs:
             for etab in proprietaire._etablissements:
                 if resultat in etab._numero:
                     if etab._couleur == "b":
-                        etab.declencher_effet(self, proprietaire)
+                        etab.declencher_effet(self, proprietaire,j,j2,eta1,eta2)
                     elif etab._couleur == "r":
                         if proprietaire != self._joueur_actuel:
-                            etab.declencher_effet(self, proprietaire)
+                            etab.declencher_effet(self, proprietaire,j,j2,eta1,eta2)
                     elif etab._couleur in ["v", "p"]:
                         if proprietaire == self._joueur_actuel:
-                            etab.declencher_effet(self, proprietaire)
+                            etab.declencher_effet(self, proprietaire,j,j2,eta1,eta2)
 
-    def lancer_des(self):
+    def lancer_des(self,lancer_2_des=0,relance=0):
         if "Gare" in [m._nom for m in self._joueur_actuel._monuments]:
-            Monument("Gare").effet(self,self._joueur_actuel)
+            Monument("Gare").effet(self,self._joueur_actuel,lancer_2_des,relance)
         else :
-            self._joueur_actuel.lancer_de()
+            self._joueur_actuel.lancer_de(0)
 
         if "Tour radio" in [m._nom for m in self._joueur_actuel._monuments]:
-            Monument("Tour radio").effet(self,self._joueur_actuel)
+            Monument("Tour radio").effet(self,self._joueur_actuel,lancer_2_des,relance)
 
-    def activation_cartes(self):
+    def activation_cartes(self,j="",j2="",eta1="",eta2 =""):
 
-        self.activer_etablissements()
+        self.activer_etablissements(j,j2,eta1,eta2)
 
         if "Centre Commercial" in [m._nom for m in self._joueur_actuel._monuments]:
             Monument("Centre Commercial").effet(self,self._joueur_actuel)        
@@ -195,8 +196,6 @@ class Joueur:
                 l.append(i)
         return l
 
-    #####################fonctions de bots##########################################
-
     def choisir_etablissement(self, jeu : Jeu):
         l = self.etablissement_achetable(jeu) + ["non"]
         r = npr.randint(0,len(l))
@@ -206,6 +205,50 @@ class Joueur:
         l = self.monument_achetable() + ["non"]
         r = npr.randint(0,len(l))
         return l[r]
+
+    def choisir_taxe(self,jeu):
+        l=jeu._joueurs.copy()
+        l.remove(jeu._joueur_actuel)
+        j = npr.randint(0,len(l))
+        return l[j]
+
+    def choix_de_des(self):
+        n=npr.randint(0,2)
+        return n
+
+    def bot_echanger_etablissement(self,jeu):
+        j2 = self.choisir_taxe(jeu)
+        liste1 = []
+        for i in jeu._joueur_actuel._etablissements:
+            if i._type != "croix":
+                liste1.append(i._nom)
+
+        choix1 = npr.randint(0,len(liste1))
+        etab1 = liste1[choix1]
+
+        liste2=[]
+        for i in j2._etablissements:
+            if i._type != "croix":
+                liste2.append(i._nom)
+        choix2 = npr.randint(0,len(liste2))
+        etab2 = liste2[choix2]
+        return j2._nom, etab1, etab2
+            
+
+
+
+    
+######################################################
+
+    # def choisir_etablissement(self, jeu : Jeu):
+    #     l = self.etablissement_achetable(jeu) + ["non"]
+    #     r = npr.randint(0,len(l))
+    #     return l[r]
+
+    # def choisir_monument(self):
+    #     l = self.monument_achetable() + ["non"]
+    #     r = npr.randint(0,len(l))
+    #     return l[r]
 
     
 ######################################################
@@ -221,9 +264,8 @@ class Monument(Carte):
         super().__init__(nom)
         self._cout = monuments[self._nom]
 
-    def effet(self,jeu,joueur):
+    def effet(self,jeu,joueur,lancer_2_des =0,relance = 0):
         if self._nom=="Gare":
-            lancer_2_des : int = int(input("voulez_vous lancer 2 dés ? (0 pour non ,1 pour oui)"))
             joueur.lancer_de(lancer_2_des)
             
         if self._nom=="Centre Commercial":
@@ -239,7 +281,7 @@ class Monument(Carte):
                 jeu._num_tour = 1
 
         if self._nom == "Tour radio" :
-            relance : int = int(input("voulez_vous relancer le dés ? (0 pour non ,1 pour oui)"))
+            
             if relance == 1 and jeu._num_tour == 0:
                 jeu._num_tour = 1
             if jeu._num_tour == 1:
@@ -256,7 +298,7 @@ class Etablissement(Carte):
         self._couleur = etablissements[self._nom][2]
         self._type = etablissements[self._nom][3]
 
-    def declencher_effet(self,jeu,joueur): #joueur est celui qui possede la carte
+    def declencher_effet(self,jeu,joueur,j:str,j2: str,eta1:str,eta2:str): #joueur est celui qui possede la carte
 
         #cartes bleues
         if self._nom in ["Champ de blé" , "Ferme", "Foret"]:
@@ -299,21 +341,20 @@ class Etablissement(Carte):
                     res = i.payer(2, jeu._banque)
                     joueur.recevoir_piece(res,jeu._banque)
         if self._nom == "Chaine de television":
-            j : str = input(f"nom du joueur que vous voulez taxer {[l._nom for l in jeu._joueurs]}")#########affiche une liste d'objet et non pas de noms
             for i in jeu._joueurs:
-                if i._nom == j and j != jeu._joueur:
+                if i._nom == j and j != jeu._joueur_actuel:
                     res = i.payer(5, jeu._banque)
             joueur.recevoir_piece(res,jeu._banque)
         if self._nom == "Centre d'affaires":
-            j : str = input(f"nom du joueur que vous voulez echanger {[l._nom for l in jeu._joueurs]}")
+            
             for i in jeu._joueurs:
-                if i._nom == j:
+                if i._nom == j2:
                     joueur_a_taxer : Joueur = i
-            eta1 : str = input(f"nom de l'etablissement que vous voulez donner {[l._nom for l in joueur._etablissements]}") 
+            
             for i in joueur._etablissements:
                 if i._nom == eta1:
                     etab1 : Etablissement = i
-            eta2 : str = input(f"nom de l'etablissement que vous voulez recevoir {[l._nom for l in joueur_a_taxer._etablissements]}") 
+            
             for i in joueur_a_taxer._etablissements:
                 if i._nom == eta2:
                     etab2 : Etablissement = i
