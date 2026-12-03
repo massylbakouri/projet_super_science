@@ -24,7 +24,7 @@ def demander_nombre_joueurs():
     Utilité : récupérer un nombre de joueurs valide avant de créer la partie.
     """
     while True:
-        saisie = input("Entrez le nombre de joueurs humains (2 à 4) : ")
+        saisie = input("Entrez le nombre de joueurs humains (0 à 4) : ")
         try:
             nombre = int(saisie)
             if 0 <= nombre <= 4:
