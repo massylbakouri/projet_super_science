@@ -16,9 +16,43 @@ while not jeu._terminer:
     afficher_joueur_actuel(jeu._joueur_actuel)
     
     if not jeu._fin_tour:
-        jeu.lancer_des()
+        lancer_2_des = 0
+        relance = 0
+        if "Gare" in [m._nom for m in jeu._joueur_actuel._monuments]:
+            if jeu._joueur_actuel in joueurs:
+                lancer_2_des = int(input("voulez_vous lancer 2 dés ? (0 pour non ,1 pour oui)"))
+            elif jeu._joueur_actuel in bots:
+                lancer_2_des = jeu._joueur_actuel.choix_de_des()
+        if "Tour radio" in [m._nom for m in jeu._joueur_actuel._monuments]:
+            if jeu._joueur_actuel in joueurs:
+                relance = int(input("voulez_vous relancer le dés ? (0 pour non ,1 pour oui)"))
+            elif jeu._joueur_actuel in bots:
+                relance = jeu._joueur_actuel.choix_de_des()
+        jeu.lancer_des(lancer_2_des,relance)
+
+        
     if not jeu._fin_tour:
-        res = jeu.activation_cartes()
+        j=""
+        j2 = ""
+        etab1 = ""
+        etab2 = ""
+        if "Chaine de television" in [e._nom for e in jeu._joueur_actuel._etablissements]:
+            if jeu._joueur_actuel in joueurs:
+                j : str = input(f"nom du joueur que vous voulez taxer {[l._nom for l in jeu._joueurs].remove(jeu._joueur_actuel._nom)}")#########affiche une liste d'objet et non pas de noms
+            elif jeu._joueur_actuel in bots:
+                j = jeu._joueur_actuel.choisir_taxe(jeu)._nom
+        if "Centre d'affaires" in [e._nom for e in jeu._joueur_actuel._etablissements]:
+            if jeu._joueur_actuel in joueurs:
+                j2 : str = input(f"nom du joueur que vous voulez echanger {[l._nom for l in jeu._joueurs].remove(jeu._joueur_actuel._nom)}")
+                etab1 : str = input(f"nom de l'etablissement que vous voulez donner {[l._nom for l in jeu._joueur_actuel._etablissements]}") 
+                for i in jeu._joueurs:
+                    if i._nom == j2:
+                        joueur_a_taxer : Joueur = i
+                etab2 : str = input(f"nom de l'etablissement que vous voulez recevoir {[l._nom for l in joueur_a_taxer._etablissements]}") 
+            elif jeu._joueur_actuel in bots:
+                j2,etab1,etab2 = jeu._joueur_actuel.bot_echanger_etablissement(jeu)
+
+        res = jeu.activation_cartes(j,j2,etab1,etab2)
         afficher_soldes(joueurs + bots)
         
     if jeu._joueur_actuel in joueurs:
