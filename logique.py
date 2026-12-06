@@ -9,6 +9,7 @@ monuments={"Gare":4,
            "Tour radio":22}
 
 #"nom etablissement" : [ [numero1, numero2], cout, couleur, type ]
+#pour ajouter des cartes il faut l'ajouter dans ce dictionnaire puis programmer son effets dans la classe etablissement sous la methode effet
 etablissements={"Champ de blé":[[1],1,"b","blé"],
                 "Ferme":[[2],2,"b","vache"],
                 "Boulangerie":[[2,3],2,"v","magasin"],
