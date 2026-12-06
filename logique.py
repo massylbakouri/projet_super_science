@@ -1,7 +1,8 @@
+from __future__ import annotations
 import numpy.random as npr
 import copy
-from abc import ABC, abstractmethod
 
+## Dictionnaires contenant les informations sur les monuments et les établissements.
 monuments={"Gare":4,
            "Centre Commercial":10,
            "Parc d'attractions":16,
@@ -32,30 +33,59 @@ class Jeu:
     def __init__(self, joueurs):
         if len(joueurs) < 2 or len(joueurs) > 4:
             raise ValueError("le nombre de joueurs doit etre compris entre 2 et 4")
-        self._joueurs : list[Joueur] = joueurs
+        self._joueurs : list[Joueur] = joueurs #liste des joueurs de la partie
         self._joueur_actuel : Joueur = self._joueurs[0]
-        self._reserve : Reserve = Reserve()
+        self._reserve : Reserve = Reserve() #magasin des etablissements
         self._banque : Banque = Banque()
-        self._terminer = False
-        self._num_tour = 0
+        self._terminer = False #true si un joueur a gagné, sinon False
+        self._num_tour = 0 #0 si c'est le premier tour, 1 si c'est le deuxième tour (après un double avec le parc d'attractions)
+        self._fin_tour = False #true si le tour du joueur est terminé, sinon False
+
+    @property
+    def joueurs(self):
+        return tuple(self._joueurs)
+
+    @property
+    def joueur_actuel(self):
+        return self._joueur_actuel
+
+    @property
+    def reserve(self):
+        return self._reserve
+
+    @property
+    def banque(self):
+        return self._banque
+
+    @property
+    def terminer(self):
+        return self._terminer
+
+    @property
+    def num_tour(self):
+        return self._num_tour
+
+    @property
+    def tour_fini(self):
+        return self._fin_tour
+
+    def debuter_tour(self):
         self._fin_tour = False
 
+    #change le joueur actuel pour le suivant dans la liste des joueurs
     def joueur_suivant(self):
         if self._joueur_actuel == self._joueurs[-1]:
             self._joueur_actuel = self._joueurs[0]
         else :
             index = self._joueurs.index(self._joueur_actuel)
-            self._joueur_actuel = self._joueurs[(index + 1) % len(self._joueurs)]
+            self._joueur_actuel = self._joueurs[(index + 1) % len(self._joueurs)] #modulo d nombre joueurs pour revenir a 0
 
     def verifier_victoire(self,joueur):
         if len(joueur._monuments) >= 4:
             return True
         return False
 
-    # def passer_tour(self):
-    #     passer : str = input("voulez vous passer votre tour(o/n)")
-    #     return passer == "o"
-
+#active les effets des cartes selon le résultat du lancer de dés et la couleur de la carte
     def activer_etablissements(self,j="",j2 ="",eta1="",eta2 =""):
         resultat = self._joueur_actuel._de1 + self._joueur_actuel._de2
         for proprietaire in self._joueurs:
@@ -70,14 +100,27 @@ class Jeu:
                         if proprietaire == self._joueur_actuel:
                             etab.declencher_effet(self, proprietaire,j,j2,eta1,eta2)
 
-    def lancer_des(self,lancer_2_des=0,relance=0):
-        if "Gare" in [m._nom for m in self._joueur_actuel._monuments]:
-            Monument("Gare").effet(self,self._joueur_actuel,lancer_2_des,relance)
-        else :
+    def lancer_des(self, lancer_2_des=0):#Effectue le premier lancer, avec un ou deux dés selon la Gare.
+        possede_gare = any(
+            m._nom == "Gare" for m in self._joueur_actuel._monuments
+        )
+
+        if possede_gare:
+            self._joueur_actuel.lancer_de(lancer_2_des)
+        else:
+            if lancer_2_des != 0:
+                raise ValueError("Il faut posséder la Gare pour lancer deux dés")
             self._joueur_actuel.lancer_de(0)
 
-        if "Tour radio" in [m._nom for m in self._joueur_actuel._monuments]:
-            Monument("Tour radio").effet(self,self._joueur_actuel,lancer_2_des,relance)
+    def relancer_des(self, lancer_2_des=0): #Relance les dés après le premier lancer si le joueur possède la Tour radio.
+        possede_tour_radio = any(
+            m._nom == "Tour radio" for m in self._joueur_actuel._monuments
+        )
+
+        if not possede_tour_radio:
+            raise ValueError("Il faut posséder la Tour radio pour relancer les dés")
+
+        self._joueur_actuel.lancer_de(lancer_2_des)
 
     def activation_cartes(self,j="",j2="",eta1="",eta2 =""):
 
@@ -103,8 +146,11 @@ class Jeu:
     def fin_tour(self):
         if self.verifier_victoire(self._joueur_actuel) == True :
             self._terminer = True
+            self._fin_tour = True
         elif "Parc d'attractions" in [m._nom for m in self._joueur_actuel._monuments]:
-            Monument("Parc d'attractions").effet(self,self._joueur_actuel)
+            Monument("Parc d'attractions").effet(self, self._joueur_actuel)
+            # Le tour courant est terminé, même si le joueur conserve la main.
+            self._fin_tour = True
         else:
             self._fin_tour = True
             self.joueur_suivant()
@@ -117,10 +163,36 @@ class Joueur:
         self._etablissements : list[Etablissement] = [Etablissement("Champ de blé"), Etablissement("Boulangerie")]
         self._monuments : list[Monument] = []
         self._solde : int = 0
-        self._de1 : int = 0
-        self._de2 : int = 0
+        self._de1 : int = 0 #la valeur du premier dé lancé par le joueur
+        self._de2 : int = 0 #la valeur du deuxième dé lancé par le joueur (0 si le joueur n'a pas la Gare)
+
+    @property
+    def nom(self):
+        return self._nom
+
+    @property
+    def solde(self):
+        return self._solde
+
+    @property
+    def etablissements(self):
+        return tuple(self._etablissements)
+
+    @property
+    def monuments(self):
+        return tuple(self._monuments)
+
+    @property
+    def de1(self):
+        return self._de1
+
+    @property
+    def de2(self):
+        return self._de2
 
     def lancer_de(self,combien = 0):
+        if combien not in [0, 1]:
+            raise ValueError("choisissez 0 ou 1 dé supplémentaire")
         if combien == 0:
             self._de1 = npr.randint(1,7)
             self._de2 = 0
@@ -150,7 +222,7 @@ class Joueur:
                     jeu.fin_tour()
                     return "True"
                 else :
-                    return "vous possedez deja cet etablissement"
+                    raise ValueError("vous possedez deja cet etablissement")
             else:
                 self.payer(etablissement._cout, jeu._banque)
                 self._etablissements.append(etablissement)
@@ -158,9 +230,9 @@ class Joueur:
                 jeu.fin_tour()
                 return "True"
         elif self._solde < etablissement._cout:
-            return "vous n'avez pas assez de pieces"
+            raise ValueError("vous n'avez pas assez de pieces")
         elif not jeu._reserve.est_disponible(etablissement._nom):
-            return "l'etablissement n'est plus disponible dans la reserve"
+            raise ValueError("l'etablissement n'est plus disponible dans la reserve")
             
     def acheter_monument(self, monument, jeu : Jeu):
         if (self._solde >= monument._cout and monument._nom not in [m._nom for m in self._monuments]):
@@ -169,9 +241,9 @@ class Joueur:
             jeu.fin_tour()
             return "True"
         elif self._solde < monument._cout:
-            return "vous n'avez pas assez de pieces"
+            raise ValueError("vous n'avez pas assez de pieces")
         elif monument._nom in [m._nom for m in self._monuments]:
-            return "vous possedez deja ce monument"
+            raise ValueError("vous possedez deja ce monument")
 
     def echanger_etablissement(self,joueur : Joueur, etab1 : Etablissement, etab2 : Etablissement):
         if etab1 in self._etablissements and etab2 in joueur._etablissements and etab1._type != "croix" and etab2._type != "croix":
@@ -182,6 +254,7 @@ class Joueur:
         else :
             raise ValueError("vous pouvez pas echanger")
 
+#liste des etablissements que le joueur peut acheter selon son solde et la disponibilité dans la réserve et sonn solde
     def etablissement_achetable(self, jeu : Jeu):
         l = []
         for i in jeu._reserve._etablissement_dispo.keys():
@@ -189,33 +262,40 @@ class Joueur:
                 l.append(i)
         return l
 
+#liste des monuments que le joueur peut acheter selon son solde et les monuments qu'il possède déjà et solde
     def monument_achetable(self):
         l = []
         for i in monuments.keys():
-            if i not in self._monuments and Monument(i)._cout <= self._solde:
+            if i not in [m._nom for m in self._monuments] and Monument(i)._cout <= self._solde:
                 l.append(i)
         return l
 
+#fonction pour le bot pour choisir un etab random
     def choisir_etablissement(self, jeu : Jeu):
         l = self.etablissement_achetable(jeu) + ["non"]
         r = npr.randint(0,len(l))
         return l[r]
 
     def choisir_monument(self):
-        l = self.monument_achetable() + ["non"]
-        r = npr.randint(0,len(l))
+        l = self.monument_achetable()
+        if not l:
+            return "non"
+        r = npr.randint(0, len(l))
         return l[r]
 
+#bot qui choisit le joueur a taxer au hasard
     def choisir_taxe(self,jeu):
         l=jeu._joueurs.copy()
         l.remove(jeu._joueur_actuel)
         j = npr.randint(0,len(l))
         return l[j]
 
+#si il lance un ou 2 des (bot)
     def choix_de_des(self):
         n=npr.randint(0,2)
         return n
 
+#pour le bot qui choisit un joueur et un etab au hasard pour echanger
     def bot_echanger_etablissement(self,jeu):
         j2 = self.choisir_taxe(jeu)
         liste1 = []
@@ -233,37 +313,31 @@ class Joueur:
         choix2 = npr.randint(0,len(liste2))
         etab2 = liste2[choix2]
         return j2._nom, etab1, etab2
-            
-
-
-
     
 ######################################################
 
-    # def choisir_etablissement(self, jeu : Jeu):
-    #     l = self.etablissement_achetable(jeu) + ["non"]
-    #     r = npr.randint(0,len(l))
-    #     return l[r]
-
-    # def choisir_monument(self):
-    #     l = self.monument_achetable() + ["non"]
-    #     r = npr.randint(0,len(l))
-    #     return l[r]
-
-    
-######################################################
-
-class Carte(ABC):
+class Carte():
     def __init__(self,nom:str):
         self._nom=nom
+
+    @property
+    def nom(self):
+        return self._nom
 
 #################################################
 
 class Monument(Carte):
     def __init__(self,nom:str):
         super().__init__(nom)
+        if self._nom not in monuments:
+            raise ValueError("ce monument n’existe pas")
         self._cout = monuments[self._nom]
 
+    @property
+    def cout(self):
+        return self._cout
+
+#effets des monuments selon le nom du monument
     def effet(self,jeu,joueur,lancer_2_des =0,relance = 0):
         if self._nom=="Gare":
             joueur.lancer_de(lancer_2_des)
@@ -274,11 +348,12 @@ class Monument(Carte):
                     joueur.recevoir_piece(1,jeu._banque)
 
         if self._nom=="Parc d'attractions":
-            if joueur._de1 != joueur._de2 or jeu._num_tour == 1:
+            if joueur._de2 == 0 or joueur._de1 != joueur._de2 or jeu._num_tour == 1:
                 jeu._num_tour = 0
                 jeu.joueur_suivant()
             else:
                 jeu._num_tour = 1
+                jeu._fin_tour = True
 
         if self._nom == "Tour radio" :
             
@@ -293,10 +368,28 @@ class Monument(Carte):
 class Etablissement(Carte):
     def __init__(self,nom:str):
         super().__init__(nom)
-        self._numero = etablissements[self._nom][0]
+        if self._nom not in etablissements:
+            raise ValueError("cet établissement n’existe pas")
+        self._numero = etablissements[self._nom][0] #on prends les numeros de la carte dans le dictionnaire
         self._cout = etablissements[self._nom][1]
         self._couleur = etablissements[self._nom][2]
         self._type = etablissements[self._nom][3]
+
+    @property
+    def numero(self):
+        return tuple(self._numero)
+
+    @property
+    def cout(self):
+        return self._cout
+
+    @property
+    def couleur(self):
+        return self._couleur
+
+    @property
+    def type(self):
+        return self._type
 
     def declencher_effet(self,jeu,joueur,j:str,j2: str,eta1:str,eta2:str): #joueur est celui qui possede la carte
 
@@ -341,16 +434,21 @@ class Etablissement(Carte):
                     res = i.payer(2, jeu._banque)
                     joueur.recevoir_piece(res,jeu._banque)
         if self._nom == "Chaine de television":
+            res = 0
             for i in jeu._joueurs:
-                if i._nom == j and j != jeu._joueur_actuel:
+                if i._nom == j and i != jeu._joueur_actuel:
                     res = i.payer(5, jeu._banque)
             joueur.recevoir_piece(res,jeu._banque)
         if self._nom == "Centre d'affaires":
-            
+            joueur_a_taxer = None
+            etab1 = None
+            etab2 = None
             for i in jeu._joueurs:
                 if i._nom == j2:
                     joueur_a_taxer : Joueur = i
             
+            if joueur_a_taxer is None:
+                raise ValueError("joueur introuvable pour l’échange")
             for i in joueur._etablissements:
                 if i._nom == eta1:
                     etab1 : Etablissement = i
@@ -358,12 +456,15 @@ class Etablissement(Carte):
             for i in joueur_a_taxer._etablissements:
                 if i._nom == eta2:
                     etab2 : Etablissement = i
+            if etab1 is None or etab2 is None:
+                raise ValueError("établissement introuvable pour l’échange")
             joueur.echanger_etablissement(joueur_a_taxer,etab1, etab2)
             
 ################################################
 
 class Reserve:
     def __init__(self):
+        #dictionnaire des quantités disponibles pour chaque établissement
         self._etablissement_dispo={"Champ de blé":6,
                 "Ferme":6,
                 "Boulangerie":6,
@@ -381,7 +482,14 @@ class Reserve:
                 "Chaine de television":4
                 }
 
+    @property
+    def etablissement_dispo(self):
+        # Une copie évite qu'un autre module puisse modifier le stock directement.
+        return self._etablissement_dispo.copy()
+
     def est_disponible(self,nom_etablissement):
+        if nom_etablissement not in self._etablissement_dispo:
+            raise ValueError("cet établissement n’existe pas")
         if self._etablissement_dispo[nom_etablissement] > 0 : return True
         else : return False
 
@@ -396,6 +504,10 @@ class Reserve:
 class Banque:
     def __init__(self):
         self._solde : int = 171
+
+    @property
+    def solde(self):
+        return self._solde
 
     def payer(self, montant : int):
         self._solde -= montant
